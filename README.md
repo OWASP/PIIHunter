@@ -1005,7 +1005,7 @@ pip install -e .
 
 ## License
 
-MIT License — Internal use only
+MIT License
 
 ## Security Contact
 
