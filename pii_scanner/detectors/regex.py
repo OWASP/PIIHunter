@@ -5,6 +5,7 @@ Fast, deterministic detection of common PII patterns like email,
 phone numbers, SSN, credit cards, etc.
 """
 
+from datetime import date
 import re
 from typing import List, Set
 from .base import PIIDetector, DetectedEntity, PIIType
@@ -188,6 +189,7 @@ class RegexDetector(PIIDetector):
                 pattern,
                 PIIType.DATE_OF_BIRTH,
                 self.confidence * 0.8,
+                validator=self._validate_dob,
             ))
 
         # ZIP codes
@@ -249,6 +251,18 @@ class RegexDetector(PIIDetector):
             ))
 
         return entities
+
+    def _validate_dob(self, value: str) -> bool:
+        """True only for a real calendar date, so 02/31/1990 is not a dob."""
+        parts = [int(part) for part in re.split(r"[-/.]", value)]
+        try:
+            if parts[0] > 31:  # year first, like 1990-12-31
+                date(parts[0], parts[1], parts[2])
+            else:
+                date(parts[2], parts[0], parts[1])
+        except ValueError:
+            return False
+        return True
 
     def _validate_ssn(self, ssn: str) -> bool:
         """
