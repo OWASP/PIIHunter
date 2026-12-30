@@ -79,8 +79,8 @@ class RegexDetector(PIIDetector):
     # API Key patterns (generic)
     API_KEY_PATTERNS = [
         re.compile(r'\b[A-Za-z0-9_\-]{32,}\b'),  # Generic long alphanumeric
-        re.compile(r'(?i)api[_-]?key["\s:=]+([A-Za-z0-9_\-]{20,})'),
-        re.compile(r'(?i)secret[_-]?key["\s:=]+([A-Za-z0-9_\-]{20,})'),
+        re.compile(r"(?i)api[_-]?key[\"'\s:=]+([A-Za-z0-9_\-]{20,})"),
+        re.compile(r"(?i)secret[_-]?key[\"'\s:=]+([A-Za-z0-9_\-]{20,})"),
     ]
 
     # Crypto wallet addresses
@@ -198,6 +198,17 @@ class RegexDetector(PIIDetector):
             self.confidence * 0.7,
         ))
 
+        # API keys. Only the labelled patterns run here. The generic long
+        # word pattern would flag hashes and ids as api keys.
+        for pattern in self.API_KEY_PATTERNS[1:]:
+            entities.extend(self._detect_pattern(
+                text,
+                pattern,
+                PIIType.API_KEY,
+                self.confidence,
+                group=1,
+            ))
+
         # Crypto wallets
         for pattern in self.CRYPTO_WALLET_PATTERNS:
             entities.extend(self._detect_pattern(
@@ -216,6 +227,7 @@ class RegexDetector(PIIDetector):
         entity_type: PIIType,
         confidence: float,
         validator=None,
+        group: int = 0,
     ) -> List[DetectedEntity]:
         """
         Detect entities using a single pattern.
@@ -233,7 +245,7 @@ class RegexDetector(PIIDetector):
         entities = []
 
         for match in pattern.finditer(text):
-            matched_text = match.group(0)
+            matched_text = match.group(group)
 
             # Apply validator if provided
             if validator and not validator(matched_text):
@@ -242,8 +254,8 @@ class RegexDetector(PIIDetector):
             entities.append(DetectedEntity(
                 entity_type=entity_type,
                 confidence=confidence,
-                start=match.start(),
-                end=match.end(),
+                start=match.start(group),
+                end=match.end(group),
                 detector_name=self.name,
                 text=matched_text,
             ))
